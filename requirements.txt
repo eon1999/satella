@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+jinja2
+python-multipart
+python-dotenv
+requests
+imagehash
+Pillow
+playwright
+pixivpy3
+cloudscraper

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Satella</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #222; }
+        h1 { margin-bottom: 4px; }
+        .tagline { color: #666; margin-top: 0; }
+        form { display: flex; gap: 8px; margin: 24px 0; }
+        input[type=text] { flex: 1; padding: 8px; font-size: 16px; }
+        button { padding: 8px 16px; font-size: 16px; cursor: pointer; }
+        .disclaimer { background: #fff8e1; border: 1px solid #e0c96a; padding: 12px; border-radius: 4px; font-size: 14px; }
+        .error { background: #fdecea; border: 1px solid #e0a29a; padding: 12px; border-radius: 4px; }
+        .category { margin-top: 24px; }
+        .category h2 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.05em; color: #444; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+        .finding { margin: 12px 0; padding-left: 12px; border-left: 3px solid #ccc; }
+        .confidence { font-size: 12px; text-transform: uppercase; font-weight: bold; color: #888; }
+        .sources { font-size: 13px; color: #555; }
+        .sources a { color: #555; }
+        .empty { color: #666; font-style: italic; }
+        .summary { color: #444; font-size: 14px; }
+        details.debug { margin-top: 32px; }
+        details.debug summary { cursor: pointer; color: #666; font-size: 13px; }
+        .debug-log { background: #1e1e1e; color: #ddd; font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-size: 12px; padding: 12px; border-radius: 4px; max-height: 400px; overflow-y: auto;
+            white-space: pre-wrap; word-break: break-all; margin-top: 8px; }
+        .debug-log .lvl-WARNING { color: #e0c96a; }
+        .debug-log .lvl-ERROR { color: #e88; }
+    </style>
+</head>
+<body>
+    <h1>Satella</h1>
+    <p class="tagline">Assembles evidence. Does not decide. You do.</p>
+
+    <form action="/analyze" method="post">
+        <input type="text" name="handle" placeholder="twitter handle, e.g. asamiarts" value="{{ handle or '' }}" required>
+        <button type="submit">Generate dossier</button>
+    </form>
+
+    <details style="margin: 16px 0;">
+        <summary style="cursor: pointer; color: #666; font-size: 14px;">Optional: Specify platform-specific identifiers</summary>
+        <div style="margin-top: 12px; display: grid; gap: 8px; grid-template-columns: 1fr 1fr;">
+            <input type="text" name="gelbooru_tag" placeholder="Gelbooru artist tag" value="{{ gelbooru_tag or '' }}" style="padding: 8px; font-size: 14px;">
+            <input type="text" name="pixiv_id" placeholder="Pixiv numeric user ID" value="{{ pixiv_id or '' }}" style="padding: 8px; font-size: 14px;">
+            <input type="text" name="pixiv_username" placeholder="Pixiv username/handle" value="{{ pixiv_username or '' }}" style="padding: 8px; font-size: 14px;">
+            <input type="text" name="etsy_shop" placeholder="Etsy shop name" value="{{ etsy_shop or '' }}" style="padding: 8px; font-size: 14px;">
+        </div>
+        <p style="margin: 8px 0 0 0; font-size: 13px; color: #666;">Leave blank to auto-discover from Twitter profile bio/links.</p>
+    </details>
+
+    {% if error %}
+        <div class="error">{{ error }}</div>
+    {% endif %}
+
+    {% if dossier %}
+        <p class="disclaimer">
+            These are sourced observations, not a verdict. Every item below links back
+            to where it came from &mdash; check it yourself before drawing a conclusion.
+        </p>
+
+        <p class="summary">
+            @{{ dossier.artist.twitter_handle }} &mdash;
+            {{ dossier.artist.accounts|length }} account(s) found,
+            {{ dossier.artist.images|length }} image(s) collected.
+        </p>
+
+        {% set grouped = dossier.by_category() %}
+        {% if not grouped %}
+            <p class="empty">No findings for this handle yet. That's not a clean bill of health &mdash;
+            it just means nothing in the currently-wired analyzers triggered.</p>
+        {% else %}
+            {% for category, findings in grouped.items() %}
+                <div class="category">
+                    <h2>{{ category.value.replace('_', ' ') }}</h2>
+                    {% for finding in findings %}
+                        <div class="finding">
+                            <span class="confidence">{{ finding.confidence.value }}</span>
+                            <p>{{ finding.description }}</p>
+                            {% if finding.source_urls %}
+                                <p class="sources">
+                                    Source:
+                                    {% for url in finding.source_urls %}
+                                        <a href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a>{% if not loop.last %}, {% endif %}
+                                    {% endfor %}
+                                </p>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endif %}
+
+    {% if debug_log %}
+        <details class="debug" open>
+            <summary>Debug log ({{ debug_log|length }} lines) &mdash; what each scraper/analyzer actually did this run</summary>
+            <div class="debug-log">{% for line in debug_log %}<span class="{{ 'lvl-WARNING' if line.startswith('WARNING') else ('lvl-ERROR' if line.startswith('ERROR') else '') }}">{{ line }}</span>
+{% endfor %}</div>
+        </details>
+    {% endif %}
+</body>
+</html>
